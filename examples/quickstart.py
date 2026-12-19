@@ -31,8 +31,8 @@ def main() -> None:
     ]
 
     strata = analyze_stratigraph(commits, now_epoch=now_epoch)
-    assert strata.file_count == 3
-    assert strata.fossil_count == 1
+    assert strata.file_count == 3  # noqa: S101
+    assert strata.fossil_count == 1  # noqa: S101
     print("Stratigraph:", strata.to_dict())
 
     fatigue = predict_sn_fatigue(
@@ -41,11 +41,11 @@ def main() -> None:
             FatigueCycle(module="db/session.py", cycles=2.0, stress_amplitude=5.0),
         ]
     )
-    assert fatigue.failure_predicted is True
+    assert fatigue.failure_predicted is True  # noqa: S101
     print("Fatigue:", fatigue.to_dict())
 
     tectonics = detect_tectonic_faults(commits, threshold=0.25)
-    assert tectonics.fault_count == 1
+    assert tectonics.fault_count == 1  # noqa: S101
     print("Tectonics:", tectonics.to_dict())
 
     topo = compute_codetopo(
@@ -54,7 +54,7 @@ def main() -> None:
             ModuleCouplingInput(module="db/session.py", fan_in=8, fan_out=2, churn=4),
         ]
     )
-    assert topo.max_elevation == 30.0
+    assert topo.max_elevation == 30.0  # noqa: S101
     print("CodeTopo:", topo.to_dict())
 
 

@@ -42,12 +42,7 @@ def miner_fatigue_damage(
         return 0.0
     damage = 0.0
     for n_cycles, stress in cycles:
-        if (
-            n_cycles > 0.0
-            and stress > 0.0
-            and math.isfinite(n_cycles)
-            and math.isfinite(stress)
-        ):
+        if n_cycles > 0.0 and stress > 0.0 and math.isfinite(n_cycles) and math.isfinite(stress):
             n_fail = c_const * (stress ** (-slope_m))
             if n_fail > 0.0 and math.isfinite(n_fail):
                 damage += n_cycles / n_fail
