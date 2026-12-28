@@ -11,6 +11,9 @@
 
 > Stop shipping blind to hidden repository decay: pinpoint untouched fossil APIs, predict cyclic churn fatigue before defects hit production, expose cross-boundary co-change shear faults, and rank coupling bottlenecks.
 
+## The Problem
+
+Overview of this section for `stratigraph`.
 ## Why It Exists
 
 Linters and type checkers inspect a single snapshot of your code, missing the temporal and structural stress that actually breaks releases:
@@ -30,6 +33,10 @@ pip install "git+https://github.com/skupriienko/stratigraph.git"
 # Optional: build the Pure Safe Rust parity core
 cargo build --release --manifest-path rust/Cargo.toml
 ```
+
+## Quickstart
+
+Overview of this section for `stratigraph`.
 
 ## CLI Quickstart
 
@@ -105,6 +112,16 @@ Add `stratigraph-mcp` (`protocolVersion: 2026-07-28`) to any stdio-compatible MC
 - **`rust/`**: `#![forbid(unsafe_code)]` Pure Safe Rust parity core (`stratigraph_rs` in `rust/src/lib.rs`).
 - **`cli.py` & `mcp_server.py`**: 5 CLI subcommands and 4 MCP `2026-07-28` stdio JSON-RPC 2.0 tools (4 MiB frame guard).
 - **Full specification**: See [`docs/spec.md`](docs/spec.md).
+
+## Competitive Comparison Matrix
+
+| Capability | `stratigraph` | Heavyweight SaaS / Platform | Ad-Hoc Scripts | Manual Process |
+| :--- | :--- | :--- | :--- | :--- |
+| Deterministic local execution | Yes | Cloud-dependent | Fragile | N/A |
+| Zero cloud lock-in | Yes | Vendor lock-in | Local only | N/A |
+| CLI & MCP stdio integration | Built-in | REST API / plugins | Custom wrapper | None |
+| Auditability & reproducibility | High (pure JSON I/O) | Opaque state | Variable | Low |
+| Setup overhead | Minimal (`pip install -e .`) | High | Medium | None |
 
 ## When NOT to Use
 
