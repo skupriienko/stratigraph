@@ -1,170 +1,115 @@
 # stratigraph — Architecture
 
-## Overview
+`stratigraph` (`v0.1.2`) analyzes temporal and structural repository decay from git history using four deterministic models: **geological stratigraphy** (`HOLOCENE`, `PLEISTOCENE`, `MIOCENE`, `ARCHEAN`), **Basquin S-N churn fatigue & Miner's rule** (`D >= 1.0`), **tectonic co-change shear faults**, and **CodeTopo bottleneck elevation** (`fan_in * fan_out + churn`). It ships with zero Python runtime dependencies, a `#![forbid(unsafe_code)]` Rust parity core (`stratigraph_rs`), a 5-subcommand CLI (`stratigraph`), and a 4-tool stdio MCP server (`stratigraph-mcp`, `2026-07-28`).
 
-Stop shipping blind to hidden repository decay: pinpoint untouched fossil APIs, predict cyclic churn fatigue before defects hit production, expose cross-boundary co-change shear faults, and rank coupling bottlenecks.
-
-`stratigraph` is structured as a deterministic, local-first package exposing a clean Python API, command-line interface, and optional stdio JSON-RPC 2.0 MCP server. All core transformations operate on explicit JSON/typed inputs without hidden network calls or implicit background daemons.
-
-## High-Level Pipeline
+## System Topology & Dataflow
 
 ```text
-+-------------------+     +---------------------+     +----------------------+
-| CLI / MCP / API   | --> | Input Validation &  | --> | Core Deterministic   |
-| (JSON / typed)    |     | Normalization Layer |     | Engine / Algorithms  |
-+-------------------+     +---------------------+     +----------------------+
-                                                                 |
-                                                                 v
-+-------------------+     +---------------------+     +----------------------+
-| Verified Receipt  | <-- | Structured Output   | <-- | Parity / Fallback    |
-| & Exit Status     |     | (JSON / Markdown)   |     | (Rust or Pure Py)    |
-+-------------------+     +---------------------+     +----------------------+
++-------------------------------------------------------------------------+
+|              Caller: Engineer / CI Gate / AI Coding Agent               |
+|  `stratigraph stratigraph | fatigue | tectonics | codetopo`             |
+|  `stratigraph check-license` | `stratigraph-mcp` (MCP 2026-07-28)       |
++------------------------------------+------------------------------------+
+                                     |
+                                     v
++-------------------------------------------------------------------------+
+|                      src/stratigraph/models.py                          |
+|   CommitRecord, FatigueCycle, ModuleCouplingInput                       |
++------------------------------------+------------------------------------+
+                                     |
+        +----------------------------+----------------------------+
+        |                            |                            |
+        v                            v                            v
++------------------+      +---------------------+      +------------------+
+|  engine.py:      |      |  engine.py:         |      |  engine.py:      |
+|  Stratigraphy &  |      |  Fatigue & Shear    |      |  CodeTopo        |
+|  Fossils         |      |  - predict_sn_      |      |  - compute_      |
+|  - analyze_      |      |    fatigue()        |      |    codetopo()    |
+|    stratigraph() |      |  - miner_fatigue_   |      |  - codetopo_     |
+|  - classify_     |      |    damage()         |      |    elevation()   |
+|    stratum()     |      |  - detect_tectonic_ |      |  (fan_in *       |
+|  HOLOCENE..      |      |    faults()         |      |   fan_out)+churn |
+|  ARCHEAN         |      |  - tectonic_shear_  |      |                  |
+|                  |      |    stress()         |      |                  |
++--------+---------+      +----------+----------+      +--------+---------+
+         |                           |                          |
+         +-------------+-------------+-------------+------------+
+                       |                           |
+                       v                           v
+             +-----------------------------------------------+
+             |  rust/src/lib.rs (`stratigraph_rs`)           |
+             |  #![forbid(unsafe_code)] Pure Safe Rust core  |
+             |  cli.py (5 cmds) & mcp_server.py (4 tools)    |
+             +-----------------------------------------------+
 ```
 
-## Module Layout
+## Module Breakdown
 
-| Layer | Responsibility | Key Invariant |
+### 1. `src/stratigraph/models.py` — Typed Input Records
+- **`CommitRecord`**: Holds `commit_hash`, `timestamp_epoch`, and `files: tuple[str, ...]`.
+- **`FatigueCycle`**: Holds `module`, `cycles`, and `stress_amplitude`.
+- **`ModuleCouplingInput`**: Holds `module`, `fan_in`, `fan_out`, and `churn`.
+
+### 2. `src/stratigraph/engine.py` — Four Geological & Fatigue Models
+- **`analyze_stratigraph()` & `classify_stratum()`**: Classifies files into four strata based on age: `HOLOCENE` (`<=30d`), `PLEISTOCENE` (`<=180d`), `MIOCENE` (`<=365d`), and `ARCHEAN` (`>365d`). Flags fossil APIs when `age_days >= fossil_threshold_days` and `touch_count <= 2`.
+- **`predict_sn_fatigue()` & `miner_fatigue_damage()`**: Computes Basquin S-N cumulative damage `D = sum(n_i / (C * S_i^-m))`, flagging critical modules when `D >= 1.0`.
+- **`detect_tectonic_faults()` & `tectonic_shear_stress()`**: Computes cross-boundary co-change shear ratio `cross_commits / total_commits` and reports fault lines meeting or exceeding `threshold`.
+- **`compute_codetopo()` & `codetopo_elevation()`**: Ranks architectural bottleneck peaks by `(fan_in * fan_out) + churn`.
+
+### 3. `rust/src/lib.rs` — Pure Safe Rust Parity Core (`stratigraph_rs`)
+- Compiled with `#![forbid(unsafe_code)]` and zero external crates for deterministic parity with Python `engine.py`.
+
+### 4. `src/stratigraph/cli.py` and `src/stratigraph/mcp_server.py`
+- **`stratigraph`**: 5 CLI subcommands (`stratigraph`, `fatigue`, `tectonics`, `codetopo`, `check-license`).
+- **`stratigraph-mcp`**: Zero-dependency stdio JSON-RPC 2.0 MCP server (`protocolVersion: 2026-07-28`, 4 MiB frame guard) exposing 4 tools.
+
+## Geological Strata Classification
+
+| Stratum | Age Window | Operational Meaning |
 | :--- | :--- | :--- |
-| Input / Models | Parse and validate caller payloads | Reject malformed schemas before execution |
-| Core Engine | Deterministic scoring, analysis, or transformation | Same input always yields identical output |
-| Parity / Native | Optional accelerated backend with pure-Python fallback | Identical semantics with or without native build |
-| CLI Adapter | Human- and script-friendly subcommands | Stable exit codes and machine-readable JSON |
-| MCP Server | Stdio JSON-RPC 2.0 tool exposure | Bounded line framing; no stdout log pollution |
-| Tests & Examples | Unit/contract tests and runnable quickstart | Verified locally via `pytest -q` |
+| **`HOLOCENE`** | `<= 30 days` | Actively evolving code under recent review |
+| **`PLEISTOCENE`** | `31 – 180 days` | Stable recent modules with moderate freshness |
+| **`MIOCENE`** | `181 – 365 days` | Aging modules approaching review threshold |
+| **`ARCHEAN`** | `> 365 days` | Ancient modules; flagged as **fossils** if `touch_count <= 2` |
 
-## Safety & Determinism Invariants
+## CLI Subcommand Surface
 
-1. **No Hidden Side Effects**: Read/analysis commands do not mutate user files outside explicit output paths.
-2. **Bounded Resource Use**: Input sizes and stdio framing are validated before expensive processing.
-3. **Graceful Fallback**: Optional native extensions degrade cleanly to exact-parity pure Python.
-4. **Reproducible Outputs**: Outputs avoid volatile timestamps or random seeds unless explicitly requested.
-5. **Clear Scope Boundaries**: Non-goals and operational limits are documented under `When NOT to Use`.
-
-## AIAG-VDA FMEA (Failure Mode and Effects Analysis)
-
-| ID | Failure Mode | Effect | S | O | D | RPN | Mitigation |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| F1 | Malformed or missing input schema | Runtime exception or invalid result | 6 | 3 | 2 | 36 | Validate types and required fields at entry boundary |
-| F2 | Optional native core unavailable | Acceleration path skipped | 3 | 4 | 1 | 12 | Automatic fallback to exact-parity pure Python |
-| F3 | Oversized payload on CLI/MCP stdio | High memory usage or slow processing | 6 | 2 | 2 | 24 | Enforce bounded payload/line framing |
-| F4 | Empty or boundary input set | Division by zero or empty index error | 5 | 3 | 2 | 30 | Explicit empty-input guards with safe default reports |
-| F5 | Misinterpreted deterministic heuristic | Over-reliance outside tool scope | 4 | 3 | 2 | 24 | Document explicit non-goals in `README.md` |
-| F6 | Downstream parser mismatch | Automation pipeline breaks | 5 | 2 | 2 | 20 | Stable JSON schema keys and unit-tested contracts |
-
-## Deployment & Operational Model
-
-- **Local Development**: `pip install -e . --no-build-isolation --no-deps`
-- **CI / Headless Automation**: Invoke CLI with JSON arguments and check exit code.
-- **Agent / MCP Integration**: Configure stdio server command (`stratigraph-mcp` where provided) in MCP client config.
-- **Observability**: Deterministic structured JSON output enables diffing and regression tracking in CI.
-
-## Verification Checklist
-
-- Run `pytest -q` to verify core invariants and edge cases.
-- Run `examples/quickstart.py` (when present) to validate end-to-end API ergonomics.
-- Run `docs/spec.md` cross-checks (when present) for full domain specification alignment.
-- Verify no credentials, absolute local paths, or private data are embedded in outputs.
-
-## References
-
-- Repository README: `README.md`
-- Competitive Analysis: `docs/COMPETITIVE_RESEARCH.md`
-- Domain Specification: `docs/spec.md` (where present)
-
-## Preserved Prior Notes
-
-# stratigraph — Architecture
-
-## Overview
-
-Stop shipping blind to hidden repository decay: pinpoint untouched fossil APIs, predict cyclic churn fatigue before defects hit production, expose cross-boundary co-change shear faults, and rank coupling bottlenecks.
-
-`stratigraph` is structured as a deterministic, local-first package exposing a clean Python API, command-line interface, and optional stdio JSON-RPC 2.0 MCP server. All core transformations operate on explicit JSON/typed inputs without hidden network calls or implicit background daemons.
-
-## High-Level Pipeline
-
-```text
-+-------------------+     +---------------------+     +----------------------+
-| CLI / MCP / API   | --> | Input Validation &  | --> | Core Deterministic   |
-| (JSON / typed)    |     | Normalization Layer |     | Engine / Algorithms  |
-+-------------------+     +---------------------+     +----------------------+
-                                                                 |
-                                                                 v
-+-------------------+     +---------------------+     +----------------------+
-| Verified Receipt  | <-- | Structured Output   | <-- | Parity / Fallback    |
-| & Exit Status     |     | (JSON / Markdown)   |     | (Rust or Pure Py)    |
-+-------------------+     +---------------------+     +----------------------+
-```
-
-## Module Layout
-
-| Layer | Responsibility | Key Invariant |
+| Subcommand | Purpose | Key Flag / Output |
 | :--- | :--- | :--- |
-| Input / Models | Parse and validate caller payloads | Reject malformed schemas before execution |
-| Core Engine | Deterministic scoring, analysis, or transformation | Same input always yields identical output |
-| Parity / Native | Optional accelerated backend with pure-Python fallback | Identical semantics with or without native build |
-| CLI Adapter | Human- and script-friendly subcommands | Stable exit codes and machine-readable JSON |
-| MCP Server | Stdio JSON-RPC 2.0 tool exposure | Bounded line framing; no stdout log pollution |
-| Tests & Examples | Unit/contract tests and runnable quickstart | Verified locally via `pytest -q` |
+| `stratigraph` | Classify file strata & flag fossil APIs | `--commits-json commits.json` |
+| `fatigue` | Compute Basquin S-N cumulative damage | `--cycles-json cycles.json` |
+| `tectonics` | Detect cross-boundary co-change shear faults | `--threshold 0.25` |
+| `codetopo` | Rank coupling bottleneck elevations | `--modules-json modules.json` |
+| `check-license` | Verify local license status | Status receipt |
 
-## Safety & Determinism Invariants
+## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
 
-1. **No Hidden Side Effects**: Read/analysis commands do not mutate user files outside explicit output paths.
-2. **Bounded Resource Use**: Input sizes and stdio framing are validated before expensive processing.
-3. **Graceful Fallback**: Optional native extensions degrade cleanly to exact-parity pure Python.
-4. **Reproducible Outputs**: Outputs avoid volatile timestamps or random seeds unless explicitly requested.
-5. **Clear Scope Boundaries**: Non-goals and operational limits are documented under `When NOT to Use`.
+| ID | Failure Mode | Potential Effect | Severity (1-10) | Mitigation |
+| :--- | :--- | :--- | :---: | :--- |
+| **FM-01** | Brand-new repo (1–5 commits) | Noisy/meaningless temporal signal | 6 | Documented in `When NOT to Use` |
+| **FM-02** | High-churn module fractures silently | Production regression cluster | 9 | Basquin S-N + Miner's rule flags `D >= 1.0` |
+| **FM-03** | Hidden cross-boundary co-change | Unexpected ripple across modules | 8 | `detect_tectonic_faults()` exposes shear ratios |
+| **FM-04** | Unbounded coupling hub grows unchecked | Expensive refactors & slow reviews | 8 | `compute_codetopo()` ranks `(fan_in*fan_out)+churn` |
+| **FM-05** | Aged low-touch fossil API rots | Surprise breakage during upgrade | 7 | `ARCHEAN` + `touch_count <= 2` fossil flag |
+| **FM-06** | Oversized MCP stdio frame | Memory DoS | 8 | 4 MiB frame guard in `mcp_server.py` |
+| **FM-07** | Expecting syntax/SAST coverage | Missed security vulnerabilities | 8 | Explicit non-goal; pair with linters/SAST |
 
-## AIAG-VDA FMEA (Failure Mode and Effects Analysis)
+## Verification & Quality Gates
 
-| ID | Failure Mode | Effect | S | O | D | RPN | Mitigation |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| F1 | Malformed or missing input schema | Runtime exception or invalid result | 6 | 3 | 2 | 36 | Validate types and required fields at entry boundary |
-| F2 | Optional native core unavailable | Acceleration path skipped | 3 | 4 | 1 | 12 | Automatic fallback to exact-parity pure Python |
-| F3 | Oversized payload on CLI/MCP stdio | High memory usage or slow processing | 6 | 2 | 2 | 24 | Enforce bounded payload/line framing |
-| F4 | Empty or boundary input set | Division by zero or empty index error | 5 | 3 | 2 | 30 | Explicit empty-input guards with safe default reports |
-| F5 | Misinterpreted deterministic heuristic | Over-reliance outside tool scope | 4 | 3 | 2 | 24 | Document explicit non-goals in `README.md` |
-| F6 | Downstream parser mismatch | Automation pipeline breaks | 5 | 2 | 2 | 20 | Stable JSON schema keys and unit-tested contracts |
+- `pytest -q` (configured in `pyproject.toml`, `testpaths = ["tests"]`).
+- `ruff check src tests` (line-length 100, Python 3.11 target).
+- `mypy --strict src/stratigraph`.
+- `cargo build --release --manifest-path rust/Cargo.toml`.
 
-## Deployment & Operational Model
+## Python Package Entrypoints
 
-- **Local Development**: `pip install -e . --no-build-isolation --no-deps`
-- **CI / Headless Automation**: Invoke CLI with JSON arguments and check exit code.
-- **Agent / MCP Integration**: Configure stdio server command (`stratigraph-mcp` where provided) in MCP client config.
-- **Observability**: Deterministic structured JSON output enables diffing and regression tracking in CI.
+- `stratigraph = "stratigraph.cli:main"` — CLI entrypoint (`pyproject.toml`).
+- `stratigraph-mcp = "stratigraph.mcp_server:main"` — Stdio MCP server entrypoint (`pyproject.toml`).
+- `stratigraph = ["py.typed"]` — PEP 561 typed package marker.
+- `requires-python = ">=3.11"` with `dependencies = []`.
 
-## Verification Checklist
+## Related Documentation
 
-- Run `pytest -q` to verify core invariants and edge cases.
-- Run `examples/quickstart.py` (when present) to validate end-to-end API ergonomics.
-- Run `docs/spec.md` cross-checks (when present) for full domain specification alignment.
-- Verify no credentials, absolute local paths, or private data are embedded in outputs.
-
-## References
-
-- Repository README: `README.md`
-- Competitive Analysis: `docs/COMPETITIVE_RESEARCH.md`
-- Domain Specification: `docs/spec.md` (where present)
-
-## Preserved Prior Notes
-
-# Architecture — `stratigraph`
-
-`stratigraph` analyzes git history with geological stratigraphy, Basquin S-N fatigue & Miner's rule, tectonic co-change shear stress, and CodeTopo elevation using zero-dependency Python and a `#![forbid(unsafe_code)]` Rust parity core.
-
-## Dual-Plane Pipeline
-
-```text
-Git History / Commit & Coupling JSON
-  -> `engine.py` / `stratigraph_rs` (Rust parity core)
-  -> Strata (HOLOCENE..ARCHEAN) + S-N Fatigue + Tectonic Shear + CodeTopo
-  -> 5-Subcommand CLI / 4-Tool Stdio MCP Server (`stratigraph-mcp`, 2026-07-28)
-```
-
-## AIAG-VDA FMEA Summary
-
-| Failure Mode | Effect | Severity | Mitigation |
-| :--- | :--- | :---: | :--- |
-| Single-commit repo | No temporal signal | Low | Documented in `When NOT to Use` |
-| High-churn tightly coupled module | Defect fracture | High | Basquin S-N cumulative damage (`D >= 1.0`) |
-| Hidden cross-boundary coupling | Regression ripples | Medium | Tectonic shear ratio (`cross/total`) |
+- [README.md](../README.md) — Overview, Quickstart, CLI, SDK, and MCP configuration
+- [spec.md](spec.md) — Full technical specification
+- [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md) — Ecosystem research, competitor profiles, and primary citations

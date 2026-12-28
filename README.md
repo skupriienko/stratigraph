@@ -13,8 +13,7 @@
 
 ## The Problem
 
-Overview of this section for `stratigraph`.
-## Why It Exists
+Linters and type checkers inspect a single snapshot of your code, missing the temporal and structural stress that actually breaks releases: fossil APIs untouched for `>365` days, cyclic churn fatigue, cross-boundary co-change shear faults, and `fan_in * fan_out + churn` coupling bottlenecks.
 
 Linters and type checkers inspect a single snapshot of your code, missing the temporal and structural stress that actually breaks releases:
 
@@ -35,10 +34,6 @@ cargo build --release --manifest-path rust/Cargo.toml
 ```
 
 ## Quickstart
-
-Overview of this section for `stratigraph`.
-
-## CLI Quickstart
 
 ```bash
 stratigraph stratigraph --commits-json commits.json
@@ -115,13 +110,12 @@ Add `stratigraph-mcp` (`protocolVersion: 2026-07-28`) to any stdio-compatible MC
 
 ## Competitive Comparison Matrix
 
-| Capability | `stratigraph` | Heavyweight SaaS / Platform | Ad-Hoc Scripts | Manual Process |
+| Capability | `stratigraph` | `SonarQube` | `CodeScene` | `Structurizr` / `LikeC4` |
 | :--- | :--- | :--- | :--- | :--- |
-| Deterministic local execution | Yes | Cloud-dependent | Fragile | N/A |
-| Zero cloud lock-in | Yes | Vendor lock-in | Local only | N/A |
-| CLI & MCP stdio integration | Built-in | REST API / plugins | Custom wrapper | None |
-| Auditability & reproducibility | High (pure JSON I/O) | Opaque state | Variable | Low |
-| Setup overhead | Minimal (`pip install -e .`) | High | Medium | None |
+| Git-history stratigraphy (`ARCHEAN` fossils) | Built-in | None | Hotspots only | None |
+| Basquin S-N fatigue + Miner's rule | Built-in + Safe Rust | None | Churn metric | None |
+| Cross-boundary co-change shear faults | Built-in | None | Temporal coupling | Static layers |
+| Zero runtime deps + stdio MCP | Yes (`stratigraph-mcp`) | Server / JVM | SaaS | DSL / Node |
 
 ## When NOT to Use
 
